@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a feature that still fits the personal edition
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please keep in mind the scope of this repo: **one page, three-state visibility, self-hosted, no accounts**.
+        Team features (members, white label, sub-pages, export, billing) belong to the hosted editions and will not be added here.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

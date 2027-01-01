@@ -135,6 +135,74 @@ export function parseBookmarks(html) {
   return out;
 }
 
+// 删除一个条目：按 id / url / index 任一匹配。
+export function removeLink(slug, options = {}) {
+  const page = getPage(slug);
+  if (!page) throw fail(`找不到页面：${slug}`);
+  const links = Array.isArray(page.links) ? [...page.links] : [];
+  const id = String(options.id || '').trim();
+  const url = String(options.url || '').trim();
+  const hasIndex = options.index !== undefined && options.index !== null && options.index !== '';
+
+  let target = -1;
+  if (id) {
+    target = links.findIndex((item) => String(item.id || '') === id);
+  } else if (url) {
+    let normalized = url;
+    try {
+      normalized = new URL(url).toString();
+    } catch {
+      normalized = url;
+    }
+    target = links.findIndex((item) => {
+      const current = String(item.url || '').trim();
+      return current === url || current === normalized;
+    });
+  } else if (hasIndex) {
+    const index = Number(options.index);
+    if (!Number.isInteger(index) || index < 0 || index >= links.length) throw fail(`索引超出范围：0 ~ ${links.length - 1}`);
+    target = index;
+  } else {
+    throw fail('请指定 --url / --id / --index 之一');
+  }
+
+  if (target < 0) throw fail('没有找到该条目');
+  const [removed] = links.splice(target, 1);
+  page.links = links;
+  touch(page);
+  savePage(page);
+  return {
+    page: page.slug,
+    removed: { id: removed.id || null, title: removed.title || '', url: removed.url || '' },
+    total: links.length,
+  };
+}
+
+// 去掉重复网址（保留第一条），返回删除条数。
+export function cleanDuplicates(slug) {
+  const page = getPage(slug);
+  if (!page) throw fail(`找不到页面：${slug}`);
+  const links = Array.isArray(page.links) ? page.links : [];
+  const seen = new Set();
+  const kept = [];
+  let removed = 0;
+  for (const link of links) {
+    const key = String(link.url || '').trim();
+    if (seen.has(key)) {
+      removed += 1;
+      continue;
+    }
+    seen.add(key);
+    kept.push(link);
+  }
+  if (removed) {
+    page.links = kept;
+    touch(page);
+    savePage(page);
+  }
+  return { page: page.slug, removed, total: kept.length };
+}
+
 export function importBookmarks(slug, html, options = {}) {
   const page = getPage(slug);
   if (!page) throw fail(`找不到页面：${slug}`);

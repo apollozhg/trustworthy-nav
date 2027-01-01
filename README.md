@@ -1,8 +1,15 @@
 # 可信导航 · 个人版（开源）
 
+[English](README.en.md) · [CHANGELOG](CHANGELOG.md) · [在线演示](https://apollozhg.github.io/trustworthy-nav/)
+
+[![test](https://github.com/apollozhg/trustworthy-nav/actions/workflows/test.yml/badge.svg)](https://github.com/apollozhg/trustworthy-nav/actions/workflows/test.yml)
+[![pages](https://github.com/apollozhg/trustworthy-nav/actions/workflows/pages.yml/badge.svg)](https://github.com/apollozhg/trustworthy-nav/actions/workflows/pages.yml)
+[![license MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![node >= 20](https://img.shields.io/badge/node-%3E%3D20-3c873a.svg)](package.json)
+
 一条命令，给自己做一个**行业入口页**：把行业上下游、管理机构、常用工具整理成一个页面，**公开 / 口令 / 私有**三态可见性，竞争对象与内部名单默认不对外。
 
-零依赖（Node.js 20+ 标准库）、单文件数据、自托管、MIT 许可。
+零依赖（只用 Node.js 20+ 标准库）、单文件数据、自托管、MIT 许可。
 
 ```bash
 npm run seed && npm start
@@ -26,7 +33,7 @@ npm run seed && npm start
 
 | 页面可见性 | 行为 |
 |---|---|
-| `public` | 正常渲染，可被搜索收录；链接可用 `nofollow` 外链 |
+| `public` | 正常渲染，可被搜索收录；外链带 `rel="noopener nofollow"` |
 | `password` | 先给口令门（`scrypt` 校验 + HttpOnly Cookie，连续错 5 次锁 60 秒并返回 429），`noindex`、不缓存 |
 | `private` | 返回 403，只提示「私有页面」；首页只显示「私有页，不对外展示」 |
 
@@ -40,11 +47,19 @@ npm run seed && npm start
 ## 命令
 
 ```bash
-trustnav seed                # 写入示范数据（浙江·宁波 外贸出口行业入口）
-trustnav serve --port 8787   # 启动本地服务
-trustnav list                # 列出页面、可见性与条数
-trustnav export <slug>       # 打印某个页面的公开 JSON
-trustnav build --out dist    # 静态导出公开页（可放 GitHub Pages）
+trustnav seed                     # 写入示范数据（浙江·宁波 外贸出口行业入口）
+trustnav serve --port 8787        # 启动本地服务
+trustnav list                     # 列出页面、可见性与条数
+trustnav export <slug>            # 打印某个页面的公开 JSON
+trustnav build --out dist         # 静态导出公开页（可放 GitHub Pages）
+trustnav add-link <slug> --url https://example.org/ --title 名称 \
+    --section partners --note 说明 --tags 平台,认证 --visibility public
+trustnav import bookmarks.html --page <slug> --section favorites   # 导入浏览器导出的书签
+trustnav rename-section <slug> custom_1 内部跟进名单              # 改分区名称
+trustnav visibility <slug> password --password 你的口令            # 改页面可见性
+trustnav remove-link <slug> --url https://example.org/             # 删除一个条目（也支持 --id / --index）
+trustnav clean <slug>                                               # 去掉重复网址（保留第一条）
+trustnav --version
 trustnav --help
 ```
 
@@ -58,7 +73,7 @@ trustnav --help
 
 接口：
 
-- `GET /p/:slug/` 公开页 HTML；`POST /p/:slug/unlock` 提交口令
+- `GET /p/:slug/` 公开页 HTML；`POST /p/:slug/unlock` 提交口令（失败限速 5 次 / 60 秒）
 - `GET /api/p/:slug` 公开 JSON（口令页未解锁返回 401，私有页 403）
 - `GET /healthz` 健康检查
 
@@ -71,7 +86,7 @@ trustnav --help
 
 ## 自己改数据
 
-`data/pages.json` 就是全部数据，直接改或写成自己的种子脚本：
+`data/pages.json` 就是全部数据，直接改或用 CLI：
 
 ```json
 {
@@ -93,7 +108,7 @@ trustnav --help
 }
 ```
 
-口令页需要在页面里存 `password_hash`：
+口令页需要在页面里存 `password_hash`（`trustnav visibility <slug> password --password xxx` 会自动生成）：
 
 ```bash
 node -e "import('./src/store.js').then(m=>console.log(m.hashPassword('你的口令')))"
@@ -107,7 +122,7 @@ node -e "import('./src/store.js').then(m=>console.log(m.hashPassword('你的口�
 |---|---|---|
 | 页面 / 子页面 | 1 / 0 | 1 / 3 与 1 / 10 |
 | 成员账号 | 无 | 5 / 50 |
-| 白标（logo、标题、主题色、favicon） | 手改配置 | 后台配置 |
+| 白标（logo、标题、主题色、favicon） | 手动改配置 | 后台配置 |
 | 自定义字段、带批次号与水印的 CSV 导出 | 无 | 有 |
 | 举报处置、内容抽检、账号与订阅管理 | 无 | 有 |
 
@@ -116,27 +131,32 @@ node -e "import('./src/store.js').then(m=>console.log(m.hashPassword('你的口�
 ## 开发
 
 ```bash
-npm test    # node:test，5 个用例覆盖可见性、口令门、私有页与示范数据
+npm test    # node:test，11 个用例：可见性、口令门、限速、编辑、删除去重、书签导入、静态导出
 ```
 
 ```
-bin/trustnav.js      CLI 入口（serve / seed / list / export）
+bin/trustnav.js      CLI 入口（serve / seed / list / export / build / add-link / import / rename-section / visibility / remove-link / clean / --version）
 src/store.js         JSON 文件存储 + scrypt 口令
 src/visibility.js    三态可见性、公开视图（私有内容剥离）
 src/render.js        公开页 / 口令门 / 首页渲染（内联样式与搜索脚本）
-src/server.js        HTTP 服务（页面 / 口令 / JSON API / healthz）
+src/server.js        HTTP 服务（页面 / 口令 / JSON API / healthz / 解锁限速）
 src/build.js         静态导出（只导出公开页，口令页与私有页不落盘）
 src/edit.js          编辑：加条目 / 改分区名 / 改可见性 / 导入浏览器书签
 seeds/demo.js        宁波外贸出口行业入口示范数据
-test/                可见性与 HTTP 端到端用例
+test/                可见性、口令门、限速、编辑与静态导出用例
 ```
 
 ## Roadmap
 
 - [x] 页面编辑 CLI（`trustnav add-link` / `trustnav rename-section` / `trustnav visibility`）
-- [x] 书签 HTML 导入（`trustnav import bookmarks.html`，支持去重与跳过 `javascript:` / `place:`）
+- [x] 书签 HTML 导入（`trustnav import bookmarks.html`，去重并跳过 `javascript:` / `place:`）
 - [x] 静态导出（`trustnav build`，本仓库的 GitHub Pages 演示就是这样生成的）
-- [x] 口令页解锁限速（连续 5 次错口令锁 60 秒，429 + `Retry-After`）；失败审计仍待云服务版
+- [x] 口令页解锁限速（连续 5 次错口令锁 60 秒，429 + `Retry-After`）
+- [x] 英文 README（[README.en.md](README.en.md)）
+- [x] 批量清理 / 去重命令（`trustnav clean <slug>`、`trustnav remove-link`）
+- [ ] 书签文件夹映射为分区（按 `<H3>` 文件夹自动建 section）
+- [ ] 可选 SQLite 存储后端（当前 JSON 适合 < 500 条）
+- [ ] 口令失败审计日志（落文件即可，云服务版已具备）
 
 ## 许可
 

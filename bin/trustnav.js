@@ -5,7 +5,7 @@ import { listPages, getPage } from '../src/store.js';
 import { publicView } from '../src/visibility.js';
 import { seedDemo } from '../seeds/demo.js';
 import { exportStatic } from '../src/build.js';
-import { addLink, importBookmarks, renameSection, setPageVisibility } from '../src/edit.js';
+import { addLink, cleanDuplicates, importBookmarks, removeLink, renameSection, setPageVisibility } from '../src/edit.js';
 import fs from 'node:fs';
 
 const args = process.argv.slice(2);
@@ -36,7 +36,9 @@ function help() {
   trustnav import <bookmarks.html> --page <slug> [--section favorites] [--visibility public] [--tags a,b]
   trustnav rename-section <slug> <key> <label>     改分区名称
   trustnav visibility <slug> public|password|private [--password 口令]
-  trustnav --help                                   显示本说明
+  trustnav remove-link <slug> [--url URL | --id ID | --index N]   删除一个条目
+  trustnav clean <slug>                           去掉重复网址（保留第一条）
+  trustnav --version | --help
 
 数据文件：./data/pages.json（可用环境变量 TRUSTNAV_DATA 指定其他目录）
 `);
@@ -127,6 +129,28 @@ if (command === 'rename-section') {
 
 if (command === 'visibility') {
   const result = setPageVisibility(args[1], args[2], { password: flag('password', '') });
+  console.log(JSON.stringify(result, null, 2));
+  process.exit(0);
+}
+
+if (command === '--version' || command === '-v') {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  console.log(pkg.version);
+  process.exit(0);
+}
+
+if (command === 'remove-link') {
+  const result = removeLink(args[1], {
+    url: flag('url', ''),
+    id: flag('id', ''),
+    index: flag('index', ''),
+  });
+  console.log(JSON.stringify(result, null, 2));
+  process.exit(0);
+}
+
+if (command === 'clean') {
+  const result = cleanDuplicates(args[1]);
   console.log(JSON.stringify(result, null, 2));
   process.exit(0);
 }
