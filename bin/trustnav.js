@@ -4,6 +4,7 @@ import { createServer } from '../src/server.js';
 import { listPages, getPage } from '../src/store.js';
 import { publicView } from '../src/visibility.js';
 import { seedDemo } from '../seeds/demo.js';
+import { exportStatic } from '../src/build.js';
 
 const args = process.argv.slice(2);
 const command = args[0] || 'serve';
@@ -23,6 +24,7 @@ function help() {
   trustnav seed                                     写入示范数据（宁波外贸出口行业入口）
   trustnav list                                     列出已有页面与条数
   trustnav export <slug>                            打印某个页面的公开 JSON
+  trustnav build [--out dist] [--base /repo/]        静态导出公开页（GitHub Pages 等）
   trustnav --help                                   显示本说明
 
 数据文件：./data/pages.json（可用环境变量 TRUSTNAV_DATA 指定其他目录）
@@ -63,6 +65,15 @@ if (command === 'export') {
     process.exit(1);
   }
   console.log(JSON.stringify(publicView(page, { unlocked: true }), null, 2));
+  process.exit(0);
+}
+
+if (command === 'build') {
+  const outDir = flag('out', 'dist');
+  const base = String(flag('base', '')).replace(/\/*$/, '/');
+  const result = exportStatic({ outDir, base: base === '/' ? '' : base });
+  console.log(JSON.stringify(result, null, 2));
+  console.log(`\n静态站已输出到 ${result.outDir}，可直接上传到静态托管（如 GitHub Pages）。`);
   process.exit(0);
 }
 

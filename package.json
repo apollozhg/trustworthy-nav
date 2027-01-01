@@ -11,6 +11,7 @@
     "start": "node bin/trustnav.js serve",
     "seed": "node bin/trustnav.js seed",
     "list": "node bin/trustnav.js list",
+    "build": "node bin/trustnav.js build",
     "test": "node --test"
   },
   "engines": {

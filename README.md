@@ -11,6 +11,11 @@ npm run seed && npm start
 # → http://127.0.0.1:8787/p/demo-private/    （私有页，403）
 ```
 
+## 在线演示
+
+- 静态站（GitHub Pages，公开示范页）：<https://apollozhg.github.io/trustworthy-nav/>
+- 线上完整版（含口令页、私有页、管理台）：<https://www.lesiai.cn/p/demo-public/>
+
 ## 它解决什么问题
 
 - **导航站太多、太乱**：收藏夹、群消息、Excel 清单散在各处，新人进来还在问「报关在哪个站」。
@@ -39,6 +44,7 @@ trustnav seed                # 写入示范数据（浙江·宁波 外贸出口�
 trustnav serve --port 8787   # 启动本地服务
 trustnav list                # 列出页面、可见性与条数
 trustnav export <slug>       # 打印某个页面的公开 JSON
+trustnav build --out dist    # 静态导出公开页（可放 GitHub Pages）
 trustnav --help
 ```
 
@@ -119,6 +125,7 @@ src/store.js         JSON 文件存储 + scrypt 口令
 src/visibility.js    三态可见性、公开视图（私有内容剥离）
 src/render.js        公开页 / 口令门 / 首页渲染（内联样式与搜索脚本）
 src/server.js        HTTP 服务（页面 / 口令 / JSON API / healthz）
+src/build.js         静态导出（只导出公开页，口令页与私有页不落盘）
 seeds/demo.js        宁波外贸出口行业入口示范数据
 test/                可见性与 HTTP 端到端用例
 ```
@@ -127,7 +134,7 @@ test/                可见性与 HTTP 端到端用例
 
 - [ ] 页面编辑 CLI（`trustnav add-link` / `trustnav rename-section`）
 - [ ] 书签 HTML 导入（浏览器导出的 `bookmarks.html`）
-- [ ] 静态导出（生成一份可直接放 GitHub Pages 的 HTML）
+- [x] 静态导出（`trustnav build`，本仓库的 GitHub Pages 演示就是这样生成的）
 - [ ] 口令页解锁限速与失败审计
 
 ## 许可

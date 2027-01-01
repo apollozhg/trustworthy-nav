@@ -68,9 +68,10 @@ ${body}
 </html>`;
 }
 
-export function renderGate({ slug, brand, error }) {
+export function renderGate({ slug, brand, error, base = '' }) {
+  const action = `${base}p/${esc(slug)}/unlock`;
   const body = `<div class="wrap">
-  <form class="gate" method="post" action="/p/${esc(slug)}/unlock">
+  <form class="gate" method="post" action="${action}">
     <h1>需要访问口令</h1>
     <p>该入口只对内部成员开放，输入口令后可查看完整分区（页面不收录、不缓存）。</p>
     <input name="password" type="password" autocomplete="off" placeholder="访问口令" autofocus>
@@ -94,13 +95,14 @@ export function renderNotFound() {
   return shell({ title: '页面不存在', body, noindex: true });
 }
 
-export function renderIndex(pages) {
+export function renderIndex(pages, options = {}) {
+  const base = options.base || '';
   const items = pages.map((item) => {
     const badge = item.visibility === 'public' ? '公开' : item.visibility === 'password' ? '口令访问' : '私有';
-    const url = `/p/${esc(item.slug)}/`;
+    const url = `${base}p/${esc(item.slug)}/`;
     const inner = item.visibility === 'private'
       ? `<span class="t">${esc(item.title || item.slug)}</span><span class="n">私有页，不对外展示</span>`
-      : `<span class="t">${esc(item.title || item.slug)}</span><span class="n">${url} · ${esc(badge)}</span><span class="go">打开 ↗</span>`;
+      : `<span class="t">${esc(item.title || item.slug)}</span><span class="n">/p/${esc(item.slug)}/ · ${esc(badge)}</span><span class="go">打开 ↗</span>`;
     return item.visibility === 'private'
       ? `<div class="card private">${inner}</div>`
       : `<a class="card" href="${url}">${inner}</a>`;
