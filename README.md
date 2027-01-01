@@ -27,7 +27,7 @@ npm run seed && npm start
 | 页面可见性 | 行为 |
 |---|---|
 | `public` | 正常渲染，可被搜索收录；链接可用 `nofollow` 外链 |
-| `password` | 先给口令门（`scrypt` 校验 + HttpOnly Cookie），`noindex`、不缓存 |
+| `password` | 先给口令门（`scrypt` 校验 + HttpOnly Cookie，连续错 5 次锁 60 秒并返回 429），`noindex`、不缓存 |
 | `private` | 返回 403，只提示「私有页面」；首页只显示「私有页，不对外展示」 |
 
 | 链接可见性 | 行为 |
@@ -126,16 +126,17 @@ src/visibility.js    三态可见性、公开视图（私有内容剥离）
 src/render.js        公开页 / 口令门 / 首页渲染（内联样式与搜索脚本）
 src/server.js        HTTP 服务（页面 / 口令 / JSON API / healthz）
 src/build.js         静态导出（只导出公开页，口令页与私有页不落盘）
+src/edit.js          编辑：加条目 / 改分区名 / 改可见性 / 导入浏览器书签
 seeds/demo.js        宁波外贸出口行业入口示范数据
 test/                可见性与 HTTP 端到端用例
 ```
 
 ## Roadmap
 
-- [ ] 页面编辑 CLI（`trustnav add-link` / `trustnav rename-section`）
-- [ ] 书签 HTML 导入（浏览器导出的 `bookmarks.html`）
+- [x] 页面编辑 CLI（`trustnav add-link` / `trustnav rename-section` / `trustnav visibility`）
+- [x] 书签 HTML 导入（`trustnav import bookmarks.html`，支持去重与跳过 `javascript:` / `place:`）
 - [x] 静态导出（`trustnav build`，本仓库的 GitHub Pages 演示就是这样生成的）
-- [ ] 口令页解锁限速与失败审计
+- [x] 口令页解锁限速（连续 5 次错口令锁 60 秒，429 + `Retry-After`）；失败审计仍待云服务版
 
 ## 许可
 

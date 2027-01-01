@@ -25,6 +25,33 @@ function parseCookies(header) {
   return out;
 }
 
+// 口令解锁失败限速：同一 slug 连续失败 5 次锁 60 秒（内存实现，重启即清）。
+const UNLOCK_MAX_FAILS = 5;
+const UNLOCK_LOCK_MS = 60 * 1000;
+const unlockState = new Map();
+
+function unlockLocked(slug, now = Date.now()) {
+  const item = unlockState.get(slug);
+  if (!item) return 0;
+  if (item.until > now) return Math.ceil((item.until - now) / 1000);
+  if (item.until && item.until <= now) unlockState.delete(slug);
+  return 0;
+}
+
+function recordUnlockFail(slug, now = Date.now()) {
+  const item = unlockState.get(slug) || { fails: 0, until: 0 };
+  item.fails += 1;
+  if (item.fails >= UNLOCK_MAX_FAILS) {
+    item.fails = 0;
+    item.until = now + UNLOCK_LOCK_MS;
+  }
+  unlockState.set(slug, item);
+}
+
+export function resetUnlockState() {
+  unlockState.clear();
+}
+
 function send(res, status, body, headers = {}) {
   const payload = Buffer.from(body, 'utf8');
   res.writeHead(status, {
@@ -84,11 +111,20 @@ export function handler(req, res) {
     const page = getPage(slug);
     if (!page) return send(res, 404, renderNotFound());
     return readBody(req).then((raw) => {
+      const locked = unlockLocked(slug);
+      if (locked > 0) {
+        return send(res, 429, renderGate({ slug, brand: page.theme_color, error: `尝试过于频繁，请 ${locked} 秒后再试。` }), {
+          'retry-after': String(locked),
+          'cache-control': 'no-store',
+        });
+      }
       const form = new URLSearchParams(raw);
       const password = form.get('password') || '';
       if (!verifyPassword(password, page.password_hash)) {
+        recordUnlockFail(slug);
         return send(res, 401, renderGate({ slug, brand: page.theme_color, error: '口令不正确，请重试。' }));
       }
+      unlockState.delete(slug);
       const token = unlockToken(page);
       return send(res, 303, '', {
         location: `/p/${slug}/`,

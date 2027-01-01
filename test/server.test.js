@@ -97,3 +97,33 @@ test('私有页 403，未知页面 404，首页列出页面', async () => {
   const health = await fetch(`${base}/healthz`);
   assert.equal(health.status, 200);
 });
+
+test('口令页解锁限速：连续 5 次错口令后锁 60 秒，锁定期内正确口令也拒', async () => {
+  const { savePage, hashPassword } = await import('../src/store.js');
+  savePage({
+    slug: 'demo-locked',
+    title: '限速测试页',
+    visibility: 'password',
+    password_hash: hashPassword('right-pass-1'),
+    links: [],
+  });
+  const post = (password) => fetch(`${base}/p/demo-locked/unlock`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: `password=${encodeURIComponent(password)}`,
+    redirect: 'manual',
+  });
+
+  for (let i = 0; i < 5; i += 1) {
+    const res = await post('wrong-pass');
+    assert.equal(res.status, 401, `第 ${i + 1} 次错口令应 401`);
+  }
+  const locked = await post('wrong-pass');
+  assert.equal(locked.status, 429, '第 6 次被限速');
+  assert.ok(Number(locked.headers.get('retry-after')) > 0, '带 Retry-After');
+  const lockedHtml = await locked.text();
+  assert.match(lockedHtml, /尝试过于频繁/);
+
+  const rightWhileLocked = await post('right-pass-1');
+  assert.equal(rightWhileLocked.status, 429, '锁定期内正确口令也拒绝');
+});
