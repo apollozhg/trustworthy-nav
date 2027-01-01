@@ -1,0 +1,27 @@
+{
+  "name": "trustworthy-nav",
+  "version": "0.1.0",
+  "description": "可信导航 · 个人版（开源）：一个页面管好你的行业入口，公开 / 口令 / 私有三态可见性，零依赖自托管。",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "trustnav": "bin/trustnav.js"
+  },
+  "scripts": {
+    "start": "node bin/trustnav.js serve",
+    "seed": "node bin/trustnav.js seed",
+    "list": "node bin/trustnav.js list",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "navigation",
+    "industry-hub",
+    "self-hosted",
+    "privacy",
+    "trustworthy-nav",
+    "lesiai"
+  ]
+}

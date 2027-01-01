@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// 可信导航 · 个人版 CLI：serve / seed / list
+import { createServer } from '../src/server.js';
+import { listPages, getPage } from '../src/store.js';
+import { publicView } from '../src/visibility.js';
+import { seedDemo } from '../seeds/demo.js';
+
+const args = process.argv.slice(2);
+const command = args[0] || 'serve';
+
+function flag(name, fallback) {
+  const index = args.indexOf(`--${name}`);
+  if (index < 0) return fallback;
+  const value = args[index + 1];
+  return value && !value.startsWith('--') ? value : fallback;
+}
+
+function help() {
+  console.log(`可信导航 · 个人版（MIT）
+
+用法：
+  trustnav serve [--port 8787] [--host 127.0.0.1]   启动本地服务并打开公开页
+  trustnav seed                                     写入示范数据（宁波外贸出口行业入口）
+  trustnav list                                     列出已有页面与条数
+  trustnav export <slug>                            打印某个页面的公开 JSON
+  trustnav --help                                   显示本说明
+
+数据文件：./data/pages.json（可用环境变量 TRUSTNAV_DATA 指定其他目录）
+`);
+}
+
+if (command === '--help' || command === '-h' || command === 'help') {
+  help();
+  process.exit(0);
+}
+
+if (command === 'seed') {
+  const summary = seedDemo();
+  console.log(JSON.stringify({ ok: true, pages: summary }, null, 2));
+  console.log('\n启动：npm start → http://127.0.0.1:8787/p/demo-public/');
+  console.log('口令页：/p/demo-password/（口令 demo-2027）');
+  process.exit(0);
+}
+
+if (command === 'list') {
+  const pages = listPages();
+  if (!pages.length) {
+    console.log('还没有页面，先运行：npm run seed');
+    process.exit(0);
+  }
+  for (const page of pages) {
+    const view = publicView(page);
+    console.log(`${page.slug}\t${view.visibility}\t${view.stats.public_links} 条公开 / ${view.stats.hidden_links} 条私有\t${page.title || ''}`);
+  }
+  process.exit(0);
+}
+
+if (command === 'export') {
+  const slug = args[1];
+  const page = slug ? getPage(slug) : null;
+  if (!page) {
+    console.error('找不到页面：', slug || '(未指定 slug)');
+    process.exit(1);
+  }
+  console.log(JSON.stringify(publicView(page, { unlocked: true }), null, 2));
+  process.exit(0);
+}
+
+if (command === 'serve') {
+  const port = Number(flag('port', process.env.PORT || 8787));
+  const host = flag('host', process.env.HOST || '127.0.0.1');
+  const server = createServer();
+  server.listen(port, host, () => {
+    console.log(`可信导航 · 个人版已启动：http://${host}:${port}/`);
+    const pages = listPages();
+    if (pages.length) {
+      for (const page of pages) {
+        const label = page.visibility === 'public' ? '' : `（${page.visibility === 'password' ? '口令访问' : '私有'}）`;
+        console.log(`  /p/${page.slug}/  ${page.title || ''}${label}`);
+      }
+    } else {
+      console.log('  还没有页面，另开一个终端运行：npm run seed');
+    }
+  });
+  const stop = () => server.close(() => process.exit(0));
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  process.exitCode = undefined;
+} else {
+  console.error(`未知命令：${command}`);
+  help();
+  process.exit(1);
+}
